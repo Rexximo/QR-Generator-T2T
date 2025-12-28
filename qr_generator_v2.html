@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Generator - Trash2Cash</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #00C4CC 0%, #0097A7 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+        
+        h1 {
+            color: #0097A7;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }
+        
+        select, input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        select:focus, input:focus {
+            outline: none;
+            border-color: #00C4CC;
+        }
+        
+        .points-display {
+            background: #E0F7FA;
+            padding: 16px;
+            border-radius: 10px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .points-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #0097A7;
+        }
+        
+        .points-label {
+            color: #666;
+            font-size: 14px;
+            margin-top: 4px;
+        }
+        
+        button {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #00C4CC 0%, #0097A7 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0, 151, 167, 0.3);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        .qr-result {
+            display: none;
+            margin-top: 30px;
+            text-align: center;
+            padding: 20px;
+            background: #f5f5f5;
+            border-radius: 12px;
+        }
+        
+        .qr-result.show {
+            display: block;
+        }
+        
+        #qr-canvas {
+            margin: 20px auto;
+            display: block;
+        }
+        
+        .qr-info {
+            margin-top: 16px;
+            padding: 12px;
+            background: white;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #666;
+            text-align: left;
+        }
+        
+        .calculation {
+            font-size: 13px;
+            color: #666;
+            margin-top: 8px;
+        }
+        
+        .reset-btn {
+            margin-top: 12px;
+            background: #666;
+            font-size: 14px;
+            padding: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌱 QR Generator</h1>
+        <p class="subtitle">Trash2Cash - Bank Sampah Digital</p>
+        
+        <div id="formSection">
+            <form id="qrForm">
+                <div class="form-group">
+                    <label for="wasteType">Jenis Sampah</label>
+                    <select id="wasteType" required onchange="calculatePoints()">
+                        <option value="">Pilih Jenis...</option>
+                        <option value="organik">Organik (20 poin/kg)</option>
+                        <option value="anorganik">Anorganik (25 poin/kg)</option>
+                        <option value="b3">B3 (15 poin/kg)</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="weight">Berat Sampah (kg)</label>
+                    <input type="number" id="weight" step="0.1" min="0.1" max="1000" required onchange="calculatePoints()" placeholder="Contoh: 4.5">
+                </div>
+                
+                <div class="points-display" id="pointsDisplay" style="display: none;">
+                    <div class="points-value" id="pointsValue">0</div>
+                    <div class="points-label">Poin yang Didapat</div>
+                    <div class="calculation" id="calculation"></div>
+                </div>
+                
+                <button type="submit">Generate QR Code</button>
+            </form>
+        </div>
+
+        <div class="qr-result" id="qrResult">
+            <h3 style="color: #0097A7; margin-bottom: 16px;">QR Code Berhasil Dibuat!</h3>
+            <canvas id="qr-canvas"></canvas>
+            <div class="qr-info" id="qrInfo"></div>
+            <button class="reset-btn" onclick="resetForm()">Generate QR Baru</button>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+    <script>
+        const pointsPerKg = {
+            'organik': 20,
+            'anorganik': 25,
+            'b3': 15
+        };
+
+        function calculatePoints() {
+            const wasteType = document.getElementById('wasteType').value;
+            const weight = parseFloat(document.getElementById('weight').value);
+            
+            if (wasteType && weight) {
+                const points = Math.round(pointsPerKg[wasteType] * weight);
+                document.getElementById('pointsDisplay').style.display = 'block';
+                document.getElementById('pointsValue').textContent = points;
+                document.getElementById('calculation').textContent = 
+                    `${pointsPerKg[wasteType]} poin/kg × ${weight.toFixed(1)} kg`;
+            } else {
+                document.getElementById('pointsDisplay').style.display = 'none';
+            }
+        }
+
+        function resetForm() {
+            document.getElementById('formSection').style.display = 'block';
+            document.getElementById('qrResult').classList.remove('show');
+            document.getElementById('qrForm').reset();
+            document.getElementById('pointsDisplay').style.display = 'none';
+        }
+
+        document.getElementById('qrForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const wasteType = document.getElementById('wasteType').value;
+            const weight = parseFloat(document.getElementById('weight').value);
+            const points = Math.round(pointsPerKg[wasteType] * weight);
+            
+            // Generate unique ID
+            const timestamp = new Date().getTime();
+            const id = `TXN-${timestamp}`;
+            
+            // Create QR data
+            const qrData = {
+                type: 'trash2cash',
+                wasteType: wasteType,
+                weight: weight,
+                points: points,
+                id: id,
+                timestamp: new Date().toISOString()
+            };
+            
+            // Generate QR using QRious (canvas-based, no double issue)
+            const canvas = document.getElementById('qr-canvas');
+            const qr = new QRious({
+                element: canvas,
+                value: JSON.stringify(qrData),
+                size: 300,
+                foreground: '#0097A7',
+                background: '#ffffff',
+                level: 'H'
+            });
+            
+            // Update info
+            document.getElementById('qrInfo').innerHTML = `
+                <strong>ID Transaksi:</strong> ${id}<br>
+                <strong>Jenis:</strong> ${wasteType.charAt(0).toUpperCase() + wasteType.slice(1)}<br>
+                <strong>Berat:</strong> ${weight.toFixed(1)} kg<br>
+                <strong>Poin:</strong> ${points}<br>
+                <br>
+                <small style="color: #0097A7;">✅ QR Code siap di-scan oleh customer!</small>
+            `;
+            
+            // Hide form, show result
+            document.getElementById('formSection').style.display = 'none';
+            document.getElementById('qrResult').classList.add('show');
+        });
+    </script>
+</body>
+</html>
